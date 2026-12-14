@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#262b2c">
+<title>觀眾投票 · English Tense Debate</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#243431;--muted:#5d6b66;--paper:#f9f5ec;--card:#fffdf8;--line:#d9ccb6;--gold:#b49b77;--dark:#262b2c;--a:#2f6f6a;--b:#8a4f3d;--ok:#285b45}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+header{background:var(--dark);color:#f9f5ec;padding:14px 16px;border-bottom:3px solid var(--gold)}
+header b{display:block;font-size:15px;letter-spacing:.04em;color:#e4ce9f}
+header span{font-size:20px;font-weight:700}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+#status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px;font-weight:650;color:var(--muted)}
+#clock{font-size:40px;font-weight:800;color:var(--ink);min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+h1{font-size:22px;margin:0 0 6px}
+#hint{margin:0 0 16px;color:var(--muted)}
+.choices{display:grid;gap:12px}
+.choice{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;width:100%;text-align:left;padding:14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;min-height:84px}
+.choice i{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;font-style:normal;font-size:26px;font-weight:800;color:#fff}
+.choice[data-v=A] i{background:var(--a)}.choice[data-v=B] i{background:var(--b)}.choice[data-v=C] i{background:#8a6d2f}.choice[data-v=D] i{background:#4f5d75}
+#prompt{font-size:18px;font-weight:600;background:var(--card);border-left:4px solid var(--gold);padding:10px 12px;border-radius:6px;margin:0 0 14px}
+.choices.short .choice{min-height:64px}.choices.short .choice span{font-size:19px;font-weight:600}
+.choice span{font-size:17px;line-height:1.35}
+.choice.picked{border-width:4px;border-color:var(--ok);background:#eaf3ee}
+.choice:disabled{opacity:.55;cursor:default}
+.choice.picked:disabled{opacity:1}
+#note{margin-top:16px;padding:12px 14px;border-radius:10px;background:#efe7d8;min-height:48px;white-space:pre-line}
+#note.right{background:#dcefe4;color:#1d4a37;font-weight:600}#note.wrong{background:#f6e3dc;color:#6e2f1e}
+.choice.correct{border-color:#b8913f;border-width:4px}.choice.correct span::after{content:"  ✓ 正解";font-weight:700;color:#7a5a1a}
+.waiting{text-align:center;padding:40px 8px;color:var(--muted)}
+.waiting b{display:block;font-size:22px;color:var(--ink);margin-bottom:6px}
+.hide{display:none!important}
+@media (prefers-color-scheme:dark){:root{--ink:#f1ece2;--muted:#b9b2a5;--paper:#1c1f20;--card:#262a2b;--line:#4a4842}#note{background:#2d2b27}.choice.picked{background:#1f3a31}}
+</style>
+</head>
+<body>
+<header><b>ENGLISH TENSE DEBATE CHAMPIONSHIP</b><span>手機作答</span></header>
+<main>
+<div id="status"><span id="phaseText">連線中…</span><span id="clock"></span></div>
+<section id="waiting" class="waiting"><b>請看大螢幕</b>老師出題時，這裡會出現題目和選項。</section>
+<section id="ballot" class="hide">
+<h1 id="question"></h1>
+<p id="hint">選出最符合題意的答案。結束前可以改。</p>
+<p id="prompt" class="hide"></p>
+<div class="choices" id="choices"></div>
+<div id="note"></div>
+</section>
+</main>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  let voter = "";
+  try { voter = localStorage.getItem("tenseVoter") || ""; } catch {}
+  if (!voter) {
+    voter = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+    try { localStorage.setItem("tenseVoter", voter); } catch {}
+  }
+  let st = null, myChoice = "", myRound = "", sending = false, offline = 0, syncedAt = 0;
+  try { const saved = JSON.parse(sessionStorage.getItem("tenseChoice") || "{}"); myRound = saved.round || ""; myChoice = saved.choice || ""; } catch {}
+
+  function remember() { try { sessionStorage.setItem("tenseChoice", JSON.stringify({ round: myRound, choice: myChoice })); } catch {} }
+  function apply(s) {
+    if (s.round !== myRound) { myRound = s.round; myChoice = ""; remember(); }
+    if (st && st.rev !== s.rev && s.phase === "open" && st.phase !== "open" && st.phase !== "held") { myChoice = ""; remember(); } // a fresh vote started
+    if (s.total === 0 && s.phase !== "idle" && st && st.total > 0) { myChoice = ""; remember(); } // the host reset this round
+    st = s; syncedAt = performance.now(); render();
+  }
+  function render() {
+    if (!st) return;
+    const live = st.phase === "open" || st.phase === "held";
+    const showBallot = !!st.round; // the teacher has put a question up, even before it opens
+    $("#waiting").classList.toggle("hide", !!showBallot);
+    $("#ballot").classList.toggle("hide", !showBallot);
+    $("#question").textContent = st.question;
+    $("#prompt").textContent = st.prompt || "";
+    $("#prompt").classList.toggle("hide", !st.prompt);
+    buildChoices();
+    $("#hint").classList.toggle("hide", st.phase === "closed");
+    const answer = st.phase === "closed" && st.reveal ? st.reveal.answer : "";
+    document.querySelectorAll("#choices .choice").forEach(b => {
+      b.classList.toggle("picked", b.dataset.v === myChoice);
+      b.classList.toggle("correct", b.dataset.v === answer);
+      b.disabled = st.phase !== "open" || sending;
+    });
+    const phaseText = { idle: "準備作答", open: "作答中", held: "暫停中", closed: st.reveal ? "公布答案" : "作答結束" }[st.phase];
+    $("#phaseText").textContent = offline > 2 ? "連線中斷，重新連線中…" : phaseText;
+    tick();
+    const note = $("#note");
+    if (st.phase === "closed") {
+      const c = st.counts || {};
+      const split = Object.keys(st.options).map(k => `${k} ${c[k] || 0} 票`).join(" · ");
+      if (st.reveal) {
+        const a = st.reveal.answer;
+        const verdict = !myChoice ? `這題你沒有作答。正解是 ${a}。` : myChoice === a ? `答對了！正解是 ${a}。` : `你選 ${myChoice}，正解是 ${a}。`;
+        note.textContent = verdict + (st.reveal.feedback ? "\n" + st.reveal.feedback : "") + `\n全班：${split}`;
+        note.className = !myChoice ? "" : myChoice === a ? "right" : "wrong";
+      } else {
+        note.className = "";
+        note.textContent = (myChoice ? `你選了 ${myChoice}。` : "這題你沒有作答。") + `全班：${split}。等老師公布答案。`;
+      }
+    } else {
+      note.className = "";
+      if (st.phase === "held") note.textContent = "老師暫停了，倒數也暫停。";
+      else if (st.phase === "open") note.textContent = myChoice ? `已選 ${myChoice}，結束前可以改。` : "還沒作答。";
+      else note.textContent = "先看題目，等老師開始作答。";
+    }
+  }
+  function tick() {
+    if (!st) return;
+    let ms = st.remainingMs;
+    if (st.remainingMs == null) { $("#clock").textContent = ""; return; } // no time limit
+    if (st.phase === "open") ms = Math.max(0, st.remainingMs - (performance.now() - syncedAt));
+    $("#clock").textContent = st.phase === "open" || st.phase === "held" ? Math.ceil(ms / 1000) : "";
+  }
+  async function poll() {
+    try {
+      const r = await fetch("/api/state?voter=" + encodeURIComponent(voter), { cache: "no-store" });
+      if (!r.ok) throw 0;
+      offline = 0; apply(await r.json());
+    } catch { offline++; render(); }
+    setTimeout(poll, st && (st.phase === "open" || st.phase === "held") ? 700 : 1200);
+  }
+  let builtKey = "";
+  function buildChoices() {
+    const key = st.round + "|" + JSON.stringify(st.options);
+    if (key === builtKey) return;
+    builtKey = key;
+    const box = $("#choices");
+    box.replaceChildren();
+    const keys = Object.keys(st.options);
+    box.classList.toggle("short", keys.length > 2);
+    for (const k of keys) {
+      const b = document.createElement("button");
+      b.className = "choice"; b.dataset.v = k;
+      const i = document.createElement("i"); i.textContent = k;
+      const span = document.createElement("span"); span.textContent = st.options[k];
+      b.append(i, span);
+      b.onclick = () => vote(k);
+      box.append(b);
+    }
+  }
+  async function vote(choice) {
+    if (!st || st.phase !== "open" || sending) return;
+    sending = true; render();
+    try {
+      const r = await fetch("/api/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ round: st.round, voter, choice }) });
+      const data = await r.json();
+      if (r.ok) { myChoice = choice; remember(); }
+      else $("#note").textContent = data.error === "closed" ? "投票已經結束。" : "這題已經換了，請重新選擇。";
+      if (data.phase) apply(data);
+    } catch { $("#note").textContent = "沒有送出，請再按一次。"; }
+    sending = false; render();
+  }
+  setInterval(tick, 200);
+  poll();
+})();
+</script>
+</body>
+</html>

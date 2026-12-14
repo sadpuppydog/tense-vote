@@ -1,0 +1,30 @@
+英文時態辯論大賽｜手機作答（雲端版）
+==================================
+
+這個資料夾只有「老師控制台」和「學生手機作答頁」，沒有影片。
+影片照常在教室電腦雙擊 index.html 播放；投票在雲端，學生用任何網路（Wi-Fi 或 4G）都能連。
+
+一、放上 GitHub（網頁操作，約 3 分鐘）
+  1. 登入 https://github.com ，右上角 + → New repository，名稱例如 tense-vote，
+     選 Private 也可以，按 Create repository。
+  2. 在新倉庫頁面點「uploading an existing file」，
+     把這個資料夾「裡面」的全部檔案和資料夾拖進去（render.yaml 要在最上層），按 Commit changes。
+
+二、放上 Render（免費，約 5 分鐘）
+  1. 到 https://render.com 用 GitHub 帳號登入。
+  2. New → Blueprint → 選剛才的 tense-vote 倉庫 → Apply。
+     （render.yaml 會自動設定：免費方案、啟動指令、隨機產生老師金鑰 HOST_KEY）
+  3. 部署完成後會得到網址，例如 https://tense-vote-xxxx.onrender.com
+  4. 在 Render 這個服務的 Environment 頁面，看 HOST_KEY 的值（老師金鑰），記下來。
+
+三、上課
+  老師控制台：https://你的網址/host/?key=老師金鑰    ← 建議加入書籤，不要給學生看
+  學生：在控制台按「顯示 QR 碼」掃描即可（網址是 https://你的網址/vote/）。
+  操作方式和本機版一樣：開始作答 → 結束作答 → 公布答案 → 下一題。
+
+四、注意
+  - 免費方案 15 分鐘沒人連線會休眠，再打開要等約 1 分鐘。上課前 5 分鐘先打開控制台喚醒。
+    上課中學生手機一直在連，不會休眠。
+  - 票數只存在記憶體，服務重新啟動（休眠、重新部署）就會清空，適合當堂使用，不是長期紀錄。
+  - 沒有老師金鑰的人只能作答，不能換題或開票。
+  - 不要把 Dialogue.mp4 等影片上傳到 GitHub 或 Render。

@@ -1,0 +1,8 @@
+{
+  "name": "tense-vote-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Phone voting for the English Tense Debate Championship (teacher console + phone page)",
+  "scripts": { "start": "node tools/vote-server.mjs" },
+  "engines": { "node": ">=18" }
+}

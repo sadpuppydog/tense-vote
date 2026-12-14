@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>老師控制台 · 手機作答</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#243431;--muted:#5d6b66;--paper:#f4efe5;--card:#fffdf8;--line:#d9ccb6;--gold:#b49b77;--dark:#262b2c;--ok:#285b45;--A:#2f6f6a;--B:#8a4f3d;--C:#8a6d2f;--D:#4f5d75}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+header{background:var(--dark);color:#f9f5ec;padding:10px 16px;border-bottom:3px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap}
+header b{font-size:17px}#conn{font-size:14px;color:#e4ce9f}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.steps{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:stretch;margin:0 0 14px}
+button,select{font:inherit}
+button{padding:12px 16px;border-radius:10px;border:1px solid #8c8172;background:#efe7d8;color:var(--ink);cursor:pointer;font-weight:650;touch-action:manipulation}
+button.primary{background:var(--dark);color:#f9f5ec;border-color:var(--dark);font-size:20px}
+button:disabled{opacity:.4;cursor:default}
+.mid{display:flex;gap:10px}.mid button{flex:1}
+#hold{flex:0 0 auto}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:0 0 10px;color:var(--muted);font-size:15px}
+select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.eyebrow{font-size:13px;font-weight:750;letter-spacing:.08em;color:#496860}
+h1{font-size:28px;margin:2px 0 4px;line-height:1.25}
+#scenario{color:var(--muted);margin:0 0 4px}
+#prompt{font-size:19px;font-weight:600;margin:6px 0 12px}
+#clock{font-size:56px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-align:right;min-width:2ch}
+#phase{font-weight:700;color:var(--muted);text-align:right;white-space:nowrap}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) 46px 50px;gap:4px 12px;align-items:center;margin:0 0 12px}
+.row>b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:#fff;font-size:20px}
+.bar{height:24px;background:#ebe3d4;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:width .4s ease}
+.row strong{font-size:21px;text-align:right;font-variant-numeric:tabular-nums}
+.row span{color:var(--muted);font-variant-numeric:tabular-nums}
+.row p{grid-column:2/5;margin:0;font-size:17px}
+.row.correct{background:#e6f1ea;border-radius:10px;padding:4px 6px;margin-left:-6px;margin-right:-6px}
+.row.correct p{font-weight:700;color:var(--ok)}
+.row.correct p::after{content:"  ✓ 正解"}
+.hideCounts .row strong,.hideCounts .row span,.hideCounts .bar i{visibility:hidden}
+#feedback{margin:4px 0 0;padding:10px 12px;border-radius:8px;background:#e6f1ea;color:var(--ok);font-weight:600}
+#total{font-size:18px;margin:10px 0 0}
+#msg{color:#8a3d2f;min-height:1.4em;margin:6px 0 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tools button{padding:9px 14px;font-size:15px}
+#qrBig{position:fixed;inset:0;background:#100f11e6;display:grid;place-items:center;z-index:5;cursor:pointer}
+#qrBig[hidden]{display:none}
+.sheet{background:#fbf6ec;border-radius:16px;padding:22px 28px;text-align:center;border:3px solid var(--gold);max-width:94vw}
+.sheet strong{font-size:28px;display:block}
+#qrCode{width:min(70vh,80vw);margin:10px auto}#qrCode svg{width:100%;height:auto;display:block}
+#qrUrl{font-size:20px;font-weight:600;word-break:break-all;margin:4px 0}
+#qrPhones{color:var(--ok);font-weight:700;margin:0}
+details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
+#urlEdit{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-top:6px;font:inherit}
+.keys{color:var(--muted);font-size:13px;margin-top:10px}
+@media (max-width:640px){.steps{grid-template-columns:1fr 1fr}.mid{grid-column:1/3;grid-row:1}h1{font-size:23px}#clock{font-size:42px}}
+</style>
+</head>
+<body>
+<header><div><b>老師控制台</b> <small style="color:#e4ce9f">手機作答 · Teacher console</small></div><span id="conn">連線中…</span></header>
+<main>
+<div class="steps">
+<button id="prev" title="上一題（←）">◀ 上一題</button>
+<div class="mid"><button class="primary" id="main">開始作答</button><button id="hold" hidden>暫停</button></div>
+<button id="next" title="下一題（→）">下一題 ▶</button>
+</div>
+<section class="card">
+<div class="meta">
+<span id="pos"></span>
+<label>作答時間 <select id="secs"><option value="auto">照影片（8／12 秒）</option><option value="0">不限時，我按結束</option><option value="10">10 秒</option><option value="20">20 秒</option><option value="30">30 秒</option></select></label>
+<label><input id="showCounts" type="checkbox"> 作答中顯示票數</label>
+</div>
+<div class="top">
+<div><div class="eyebrow" id="label"></div><h1 id="title"></h1><p id="scenario"></p><p id="prompt"></p></div>
+<div><div id="clock"></div><div id="phase"></div></div>
+</div>
+<div id="rows"></div>
+<p id="feedback" hidden></p>
+<p id="total"></p>
+<p id="msg"></p>
+<div class="tools">
+<button id="qrBtn">顯示 QR 碼</button>
+<button id="redo">這題重新作答</button>
+<select id="pick" aria-label="跳到指定題目"></select>
+</div>
+<details><summary>學生網址設定（QR 碼網址不對時在這裡改，會記住）</summary><input id="urlEdit" type="url" aria-label="學生網址"><p class="keys" id="urlChoices"></p></details>
+<p class="keys">鍵盤：Space 下一步 · ← → 換題 · Q 顯示 QR</p>
+</section>
+</main>
+<div id="qrBig" hidden><div class="sheet"><strong>掃描加入手機作答</strong><small>Scan to join</small><div id="qrCode"></div><p id="qrUrl"></p><p id="qrPhones"></p><small>點一下關閉</small></div></div>
+<script src="../js/vendor/qrcode.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  let key = ""; try { key = new URLSearchParams(location.search).get("key") || ""; } catch {}
+  let rounds = [], i = 0, st = null, syncedAt = 0, revealed = false, autoUrl = "";
+  const cur = () => rounds[i];
+
+  // Every step goes through the server, so the phones always match this page.
+  async function control(body) {
+    const headers = { "Content-Type": "application/json" }; if (key) headers["X-Host-Key"] = key;
+    try {
+      const r = await fetch("../api/control", { method: "POST", headers, body: JSON.stringify(body) });
+      const d = await r.json();
+      if (!r.ok) { $("#msg").textContent = d.error === "host_key" ? "需要老師金鑰：網址後面加上 ?key=你的金鑰" : "錯誤：" + d.error; return; }
+      $("#msg").textContent = ""; apply(d);
+    } catch { $("#msg").textContent = "連不到投票伺服器，請確認 start-vote-server.bat 還開著。"; }
+  }
+  function roundBody(q) { return { round: q.round, question: q.question, prompt: q.prompt, options: q.options }; }
+  function seconds() { const v = $("#secs").value; return v === "auto" ? cur().seconds : Number(v); }
+
+  // Moving to a question puts it on every phone, ready but not yet open.
+  function goTo(n) {
+    i = Math.max(0, Math.min(rounds.length - 1, n));
+    revealed = false;
+    $("#pick").value = i;
+    drawQuestion();
+    control({ action: "idle", reset: true, ...roundBody(cur()) });
+  }
+  function start() { const s = seconds(); revealed = false; control(s ? { action: "open", reset: true, remaining: s } : { action: "open", reset: true, unlimited: true }); }
+  function end() { control({ action: "closed" }); }
+  function reveal() { revealed = true; control({ action: "closed", reveal: { answer: cur().answer, feedback: cur().feedback } }); }
+  function holdToggle() {
+    if (!st) return;
+    const ms = left();
+    const timed = ms !== null && isFinite(ms);
+    if (st.phase === "held") control(timed ? { action: "open", remaining: ms / 1000 } : { action: "open", unlimited: true });
+    else if (st.phase === "open") control(timed ? { action: "held", remaining: ms / 1000 } : { action: "held", unlimited: true });
+  }
+  function mainStep() {
+    const ph = phase();
+    if (ph === "idle") start();
+    else if (ph === "open" || ph === "held") end();
+    else if (!revealed) reveal();
+    else if (i < rounds.length - 1) goTo(i + 1);
+  }
+  function phase() { return st && st.round === cur().round ? st.phase : "idle"; }
+
+  function drawQuestion() {
+    const q = cur();
+    $("#pos").textContent = `第 ${q.number} / ${rounds.length} 題`;
+    $("#label").textContent = q.type === "quiz" ? "四選一 · Future tenses" : "選手辯論 · A or B";
+    $("#title").textContent = q.titleZh;
+    $("#scenario").textContent = q.type === "quiz" ? q.promptZh : "";
+    $("#prompt").textContent = q.prompt;
+    $("#feedback").hidden = true;
+    $("#rows").replaceChildren(...Object.entries(q.options).map(([k, text]) => {
+      const row = document.createElement("div"); row.className = "row"; row.dataset.k = k;
+      row.innerHTML = `<b style="background:var(--${k})">${k}</b><div class="bar"><i style="background:var(--${k})"></i></div><strong>0</strong><span>0%</span><p></p>`;
+      row.querySelector("p").textContent = text; return row;
+    }));
+    $("#prev").disabled = i === 0;
+    $("#next").disabled = i === rounds.length - 1;
+    drawState();
+  }
+  function drawState() {
+    const q = cur(); if (!q) return;
+    const ph = phase(), same = st && st.round === q.round;
+    const c = (same && st.counts) || {}, total = same ? st.total : 0;
+    $("#rows").classList.toggle("hideCounts", (ph === "open" || ph === "held") && !$("#showCounts").checked);
+    for (const row of $("#rows").children) {
+      const n = c[row.dataset.k] || 0, pct = total ? Math.round(n / total * 100) : 0;
+      row.querySelector("strong").textContent = n; row.querySelector("span").textContent = pct + "%";
+      row.querySelector(".bar i").style.width = pct + "%";
+      row.classList.toggle("correct", revealed && row.dataset.k === q.answer);
+    }
+    $("#feedback").hidden = !(revealed && q.feedback);
+    $("#feedback").textContent = q.feedback || "";
+    $("#phase").textContent = { idle: "手機已顯示題目", open: "作答中", held: "暫停中", closed: revealed ? "已公布答案" : "作答結束" }[ph];
+    $("#total").textContent = `已作答 ${total} 人` + (st && typeof st.phones === "number" ? ` · ${st.phones} 支手機在線` : "");
+    const label = ph === "idle" ? "開始作答" : ph === "open" || ph === "held" ? "結束作答" : !revealed ? "公布答案" : i < rounds.length - 1 ? "下一題 ▶" : "全部完成";
+    $("#main").textContent = label;
+    $("#main").disabled = ph === "closed" && revealed && i === rounds.length - 1;
+    $("#hold").hidden = !(ph === "open" || ph === "held");
+    $("#hold").textContent = ph === "held" ? "繼續" : "暫停";
+    $("#qrPhones").textContent = st && typeof st.phones === "number" ? `${st.phones} 支手機已連上` : "";
+    tick();
+  }
+  function apply(s) {
+    st = s; syncedAt = performance.now();
+    if (s.round === cur()?.round) revealed = !!s.reveal && s.phase === "closed"; // the server is the source of truth
+    drawState();
+  }
+  function left() {
+    if (!st || st.round !== cur().round) return null;
+    if (st.remainingMs == null && (st.phase === "open" || st.phase === "held")) return Infinity;
+    if (st.phase === "open") return Math.max(0, st.remainingMs - (performance.now() - syncedAt));
+    if (st.phase === "held") return st.remainingMs;
+    return null;
+  }
+  function tick() { const ms = left(); $("#clock").textContent = ms === null || !isFinite(ms) ? "" : Math.ceil(ms / 1000); }
+  async function poll() {
+    try { const r = await fetch("../api/state?view=host", { cache: "no-store" }); apply(await r.json()); $("#conn").textContent = "已連線"; }
+    catch { $("#conn").textContent = "連線中斷"; }
+    setTimeout(poll, 600);
+  }
+  function showQr(open) { $("#qrBig").hidden = !open; }
+  function setUrl(url) {
+    $("#urlEdit").value = url; $("#qrUrl").textContent = url;
+    try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("#qrCode").innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
+  }
+
+  $("#main").onclick = mainStep;
+  $("#hold").onclick = holdToggle;
+  $("#prev").onclick = () => goTo(i - 1);
+  $("#next").onclick = () => goTo(i + 1);
+  $("#redo").onclick = () => goTo(i);
+  $("#pick").onchange = () => { goTo(+$("#pick").value); $("#pick").blur(); };
+  $("#showCounts").onchange = drawState;
+  $("#secs").onchange = () => { try { localStorage.setItem("hostSecs", $("#secs").value); } catch {} $("#secs").blur(); };
+  try { const v = localStorage.getItem("hostSecs"); if (v) $("#secs").value = v; } catch {}
+  $("#qrBtn").onclick = () => showQr(true);
+  $("#qrBig").onclick = () => showQr(false);
+  $("#urlEdit").onchange = () => {
+    const url = $("#urlEdit").value.trim();
+    try { url ? localStorage.setItem("joinUrl", url) : localStorage.removeItem("joinUrl"); } catch {}
+    setUrl(url || autoUrl);
+  };
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("input,select")) return;
+    if (e.code === "Space") { e.preventDefault(); mainStep(); }
+    if (e.key === "ArrowRight") goTo(i + 1);
+    if (e.key === "ArrowLeft") goTo(i - 1);
+    if (/^q$/i.test(e.key)) showQr($("#qrBig").hidden);
+    if (e.key === "Escape") showQr(false);
+  });
+  setInterval(tick, 200);
+
+  Promise.all([
+    fetch("../questions.json", { cache: "no-store" }).then(r => r.json()),
+    fetch("../api/health", { cache: "no-store" }).then(r => r.json()).catch(() => ({}))
+  ]).then(([data, info]) => {
+    // Answers and wording are fixed in questions.json (same file the video player uses).
+    rounds = data.questions.map(q => ({
+      ...q, round: "q" + q.number, question: "第 " + q.number + " 題｜" + q.titleZh,
+      prompt: q.type === "quiz" ? q.gapSentence : q.promptZh,
+      feedback: q.feedbackEn || "", seconds: Math.round(q.revealAt - q.voteStart)
+    }));
+    $("#pick").replaceChildren(...rounds.map((q, n) => new Option(q.question, n)));
+    const local = ["127.0.0.1", "localhost", "::1", "[::1]"].includes(location.hostname);
+    if (info.lanUrls && info.lanUrls.length > 1) $("#urlChoices").textContent = "這台電腦的其他位址：" + info.lanUrls.slice(1).join("、");
+    autoUrl = info.publicUrl || (local ? (info.lanUrls && info.lanUrls[0]) : "") || new URL("../vote/", location.href).href;
+    let saved = ""; try { saved = localStorage.getItem("joinUrl") || ""; } catch {}
+    setUrl(saved || autoUrl);
+    // Pick up where the server is, so reopening this page mid-lesson does not reset anything.
+    return fetch("../api/state?view=host", { cache: "no-store" }).then(r => r.json()).then(s => {
+      const n = rounds.findIndex(q => q.round === s.round);
+      if (n >= 0) { i = n; $("#pick").value = n; st = s; revealed = !!s.reveal; drawQuestion(); poll(); }
+      else { poll(); goTo(0); }
+    });
+  }).catch(() => { $("#msg").textContent = "讀不到 questions.json，或投票伺服器沒有啟動。"; });
+})();
+</script>
+</body>
+</html>

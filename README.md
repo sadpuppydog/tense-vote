@@ -17,15 +17,15 @@
 | 主機 | 設定檔 | 網址 |
 |---|---|---|
 | Render（免費，閒置會休眠） | `render.yaml` | https://tense-vote.onrender.com |
-| Cloudflare Workers（免費，不休眠；單檔上限 25 MB，所以只有控制台與作答頁，沒有影片播放器） | `wrangler.jsonc`、`cloudflare/worker.mjs` | https://tense-vote.<你的子網域>.workers.dev |
+| Cloudflare Workers + R2（免費，不休眠；影片放在 R2） | `wrangler.jsonc`、`cloudflare/worker.mjs`、R2 空間 `tense-vote-video` | https://tense-vote.<你的子網域>.workers.dev |
 
 兩者共用 `tools/vote-core.mjs` 的投票邏輯，網頁（`host/`、`vote/`）完全相同。
 
 ### Cloudflare 部署步驟
-1. 到 https://dash.cloudflare.com 註冊／登入（免費方案即可）。
-2. Workers & Pages → Create → Import a repository → 連結 GitHub，選 `sadpuppydog/tense-vote`。
-3. 建置指令留空，部署指令用預設的 `npx wrangler deploy`，按 Deploy。
-4. 完成後網址是 `https://tense-vote.<子網域>.workers.dev`，老師控制台在 `/host/`。
-之後推到 GitHub 的 `main`，Render 與 Cloudflare 都會自動更新。
+1. 登入 https://dash.cloudflare.com 。
+2. R2：Storage & databases → R2 → 開通（免費額度 10 GB），建立空間，名稱必須是 `tense-vote-video`。
+3. 在這個空間上傳影片，檔名必須是 `Tense-Debate-Platform.mp4`（可以上傳原本 1080p 的檔案）。
+4. Workers & Pages → Create → Import a repository → 連結 GitHub，選 `sadpuppydog/tense-vote`；建置指令留空，部署指令用預設 `npx wrangler deploy`。
+5. 完成後網址是 `https://tense-vote.<子網域>.workers.dev`：播放器在 `/`，控制台 `/host/`，學生 `/vote/`。
 
 選用：在 Render（或 Cloudflare）設定環境變數 `TEACHER_KEY`，播放器與控制台就會要求輸入一次老師密碼（瀏覽器會記住）；不設定就不需要密碼。

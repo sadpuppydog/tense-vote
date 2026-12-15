@@ -12,10 +12,3 @@ package-lock.json
 README.md
 *.txt
 *.mp4
-index.html
-player.css
-player.js
-audio-manager.js
-timeline.js
-questions.js
-livevote.js

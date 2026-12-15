@@ -11,5 +11,7 @@
   "durable_objects": {
     "bindings": [{ "name": "VOTE", "class_name": "VoteRoom" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VoteRoom"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VoteRoom"] }],
+  // The video (too big for assets) is read from this R2 bucket. Create it and upload Tense-Debate-Platform.mp4 first.
+  "r2_buckets": [{ "binding": "VIDEO", "bucket_name": "tense-vote-video" }]
 }

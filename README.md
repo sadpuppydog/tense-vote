@@ -8,3 +8,21 @@
 - 部署設定：`render.yaml`（免費方案，啟動 `node tools/vote-server.mjs`）
 
 詳細步驟見 `雲端部署說明.txt`。
+
+## 兩種部署（擇一或並存）
+
+| 主機 | 設定檔 | 網址 |
+|---|---|---|
+| Render（免費，閒置會休眠） | `render.yaml` | https://tense-vote.onrender.com |
+| Cloudflare Workers（免費，不休眠） | `wrangler.jsonc`、`cloudflare/worker.mjs` | https://tense-vote.<你的子網域>.workers.dev |
+
+兩者共用 `tools/vote-core.mjs` 的投票邏輯，網頁（`host/`、`vote/`）完全相同。
+
+### Cloudflare 部署步驟
+1. 到 https://dash.cloudflare.com 註冊／登入（免費方案即可）。
+2. Workers & Pages → Create → Import a repository → 連結 GitHub，選 `sadpuppydog/tense-vote`。
+3. 建置指令留空，部署指令用預設的 `npx wrangler deploy`，按 Deploy。
+4. 完成後網址是 `https://tense-vote.<子網域>.workers.dev`，老師控制台在 `/host/`。
+之後推到 GitHub 的 `main`，Render 與 Cloudflare 都會自動更新。
+
+選用：在 Cloudflare 或 Render 設定環境變數 `TEACHER_KEY`，控制台就要用 `/host/?key=...` 開啟。

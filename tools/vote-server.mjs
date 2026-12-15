@@ -1,4 +1,5 @@
-// Classroom phone-vote server. No npm packages required (Node 18+).
+// Classroom phone-vote server for Node 18+ (Render, NAS, classroom PC). No npm packages required.
+// The vote logic itself lives in vote-core.mjs, shared with the Cloudflare Worker.
 // Serves this folder (video player at "/", phone page at "/vote/", host console at "/host/") and a tiny vote API.
 // Run on a NAS or the classroom PC:  npm run vote   (PORT, HOST, TEACHER_KEY, PUBLIC_URL are optional)
 import { createReadStream, existsSync, statSync } from "node:fs";
@@ -6,6 +7,7 @@ import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createVoteRoom } from "./vote-core.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const port = Number(process.env.PORT || 4180);
@@ -23,41 +25,8 @@ const mime = {
   ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8", ".md": "text/plain; charset=utf-8",
 };
 
-// One round at a time is enough for this show. The big screen drives every phase change.
-const KEYS = ["A", "B", "C", "D"];
-const state = {
-  round: "", question: "", prompt: "", options: { A: "", B: "" },
-  phase: "idle", // idle | open | held | closed
-  closesAt: 0, remainingMs: 0, votes: new Map(), rev: 0,
-  reveal: null, // { answer, feedback } once the teacher reveals it; never sent before that
-};
-// Phones that polled within the last few seconds, so the teacher can see who is connected.
-const seen = new Map();
-function phonesOnline(now = Date.now()) {
-  let n = 0;
-  for (const [id, at] of seen) { if (now - at < 6000) n++; else seen.delete(id); }
-  return n;
-}
-function effectivePhase(now = Date.now()) {
-  if (state.phase === "open" && now >= state.closesAt) state.phase = "closed";
-  return state.phase;
-}
-function counts() {
-  const c = {};
-  for (const k of Object.keys(state.options)) c[k] = 0;
-  for (const v of state.votes.values()) if (v in c) c[v]++;
-  return c;
-}
-function snapshot(forHost) {
-  const now = Date.now(), phase = effectivePhase(now);
-  const remainingMs = phase === "open" ? state.closesAt - now : phase === "held" ? state.remainingMs : 0;
-  const out = { rev: state.rev, round: state.round, question: state.question, prompt: state.prompt, options: state.options, phase, remainingMs: Math.max(0, remainingMs), total: Object.values(counts()).reduce((x, y) => x + y, 0) };
-  // Phones only see the split after voting closes, so the live count cannot sway the class.
-  if (forHost || phase === "closed") out.counts = counts();
-  if (phase === "closed" && state.reveal) out.reveal = state.reveal;
-  if (forHost) out.phones = phonesOnline(now);
-  return out;
-}
+const room = createVoteRoom({ hostKey });
+
 // Rank addresses so the QR code points at the real Wi-Fi/LAN, not a VPN or virtual adapter.
 const virtualName = /vmware|virtualbox|vbox|vethernet|hyper-v|wsl|docker|radmin|hamachi|zerotier|tailscale|wireguard|openvpn|tap|tun|loopback|bluetooth/i;
 function addressScore(name, ip) {
@@ -92,53 +61,13 @@ function readJson(req) {
     req.on("error", fail);
   });
 }
-const clip = (v, n) => String(v ?? "").slice(0, n);
-
 async function api(req, res, url) {
-  if (url.pathname === "/api/health") return send(res, 200, { ok: true, lanUrls: lanUrls(), publicUrl, needsKey: !!hostKey });
-  if (url.pathname === "/api/state" && req.method === "GET") {
-    const voter = clip(url.searchParams.get("voter"), 64);
-    if (voter && seen.size < 500) seen.set(voter, Date.now());
-    return send(res, 200, snapshot(url.searchParams.get("view") === "host"));
-  }
-
-  if (url.pathname === "/api/vote" && req.method === "POST") {
-    const body = await readJson(req);
-    const voter = clip(body.voter, 64), choice = body.choice;
-    if (!voter || !Object.hasOwn(state.options, choice)) return send(res, 400, { error: "bad_vote" });
-    if (body.round !== state.round) return send(res, 409, { error: "wrong_round", ...snapshot(false) });
-    if (effectivePhase() !== "open") return send(res, 409, { error: "closed", ...snapshot(false) });
-    state.votes.set(voter, choice); // one vote per phone; changing your mind while open is allowed
-    state.rev++;
-    return send(res, 200, { ok: true, choice, ...snapshot(false) });
-  }
-
-  if (url.pathname === "/api/control" && req.method === "POST") {
-    if (hostKey && req.headers["x-host-key"] !== hostKey) return send(res, 403, { error: "host_key" });
-    const body = await readJson(req);
-    const action = body.action;
-    if (!["idle", "open", "held", "closed"].includes(action)) return send(res, 400, { error: "bad_action" });
-    if (body.round !== undefined && body.round !== state.round) { state.round = clip(body.round, 40); state.reveal = null; }
-    if (body.question !== undefined) state.question = clip(body.question, 300);
-    if (body.prompt !== undefined) state.prompt = clip(body.prompt, 300);
-    if (body.options) {
-      const next = {};
-      for (const k of KEYS) if (body.options[k] !== undefined && body.options[k] !== "") next[k] = clip(body.options[k], 300);
-      if (Object.keys(next).length < 2) return send(res, 400, { error: "need_two_options" });
-      state.options = next;
-    }
-    if (body.reset) { state.votes.clear(); state.reveal = null; }
-    if (action !== "closed") state.reveal = null;
-    else if (body.reveal && Object.hasOwn(state.options, body.reveal.answer)) state.reveal = { answer: body.reveal.answer, feedback: clip(body.reveal.feedback, 400) };
-    // unlimited: the vote stays open until the teacher ends it.
-    const remaining = body.unlimited ? Infinity : Math.max(0, Math.min(120, Number(body.remaining) || 0)) * 1000;
-    if (action === "open") { state.closesAt = Date.now() + remaining; state.remainingMs = remaining; }
-    if (action === "held") { state.remainingMs = remaining; }
-    state.phase = action;
-    state.rev++;
-    return send(res, 200, snapshot(true));
-  }
-  return send(res, 404, { error: "not_found" });
+  const body = req.method === "POST" ? await readJson(req) : {};
+  const out = room.handle({
+    method: req.method, path: url.pathname, params: url.searchParams, body, headers: req.headers,
+    health: { lanUrls: lanUrls(), publicUrl },
+  });
+  return send(res, out.status, out.body);
 }
 
 function serveFile(req, res, url) {

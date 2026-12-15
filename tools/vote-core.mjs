@@ -147,6 +147,12 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
       return { status: 200, body: { ok: true, name, ...snapshot(false, voter) }, changed: true };
     }
 
+    // Lets a teacher page check its password without changing anything.
+    if (path === "/api/check" && method === "POST") {
+      if (hostKey && headers["x-host-key"] !== hostKey) return { status: 403, body: { error: "host_key" } };
+      return { status: 200, body: { ok: true } };
+    }
+
     if (path === "/api/board" && method === "POST") {
       if (hostKey && headers["x-host-key"] !== hostKey) return { status: 403, body: { error: "host_key" } };
       if (body.resetScores) { state.awards.clear(); if (body.forgetPlayers) state.players.clear(); }

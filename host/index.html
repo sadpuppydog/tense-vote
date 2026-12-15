@@ -45,6 +45,10 @@ h1{font-size:28px;margin:2px 0 4px;line-height:1.25}
 #msg{color:#8a3d2f;min-height:1.4em;margin:6px 0 0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .tools button{padding:9px 14px;font-size:15px}
+#keyBox{position:fixed;inset:0;z-index:9;background:#262b2cee;display:grid;place-items:center}
+#keyBox[hidden]{display:none}
+#keyForm{background:#fffdf8;border-radius:14px;padding:22px;display:grid;gap:12px;width:min(360px,90vw)}
+#keyForm p{margin:0;font-weight:700}#keyForm input{font:inherit;font-size:18px;padding:10px;border:1px solid #d9ccb6;border-radius:8px}
 #qrBig{position:fixed;inset:0;background:#100f11e6;display:grid;place-items:center;z-index:5;cursor:pointer}
 #qrBig[hidden]{display:none}
 #boardBig{position:fixed;inset:0;z-index:6;background:#171516;color:#fbf6ec;display:flex;flex-direction:column;align-items:center;padding:4vh 4vw;overflow:auto}
@@ -72,6 +76,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
 </style>
 </head>
 <body>
+<div id="keyBox" hidden><form id="keyForm"><p id="keyMsg"></p><input id="keyInput" type="password" autocomplete="current-password" aria-label="老師密碼" placeholder="老師密碼"><button class="primary" type="submit">進入</button></form></div>
 <header><div><b>老師控制台</b> <small style="color:#e4ce9f">手機作答 · Teacher console</small></div><span id="conn">連線中…</span></header>
 <main>
 <div class="steps">
@@ -115,7 +120,14 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
 <script>
 (() => {
   const $ = s => document.querySelector(s);
-  let key = ""; try { key = new URLSearchParams(location.search).get("key") || ""; } catch {}
+  // Teacher password (only when the server has one): typed once, remembered in this browser.
+  let key = "";
+  try { const u = new URLSearchParams(location.search).get("key"); if (u) localStorage.setItem("teacherKey", u); key = u || localStorage.getItem("teacherKey") || ""; } catch {}
+  function askKey(show, wrong) {
+    $("#keyBox").hidden = !show;
+    $("#keyMsg").textContent = wrong ? "密碼不對，請再輸入一次" : "這個控制台需要老師密碼";
+    if (show) $("#keyInput").focus();
+  }
   let rounds = [], i = 0, st = null, syncedAt = 0, revealed = false, autoUrl = "";
   const cur = () => rounds[i];
 
@@ -125,7 +137,8 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
     try {
       const r = await fetch("../api/control", { method: "POST", headers, body: JSON.stringify(body) });
       const d = await r.json();
-      if (!r.ok) { $("#msg").textContent = d.error === "host_key" ? "需要老師金鑰：網址後面加上 ?key=你的金鑰" : "錯誤：" + d.error; return; }
+      if (r.status === 403) { askKey(true, !!key); return; }
+      if (!r.ok) { $("#msg").textContent = "錯誤：" + d.error; return; }
       $("#msg").textContent = ""; apply(d);
     } catch { $("#msg").textContent = "連不到投票伺服器，請確認 start-vote-server.bat 還開著。"; }
   }
@@ -264,6 +277,13 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
     try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("#qrCode").innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
   }
 
+  $("#keyForm").onsubmit = async e => {
+    e.preventDefault();
+    key = $("#keyInput").value.trim();
+    try { localStorage.setItem("teacherKey", key); } catch {}
+    const r = await fetch("../api/check", { method: "POST", headers: { "Content-Type": "application/json", "X-Host-Key": key }, body: "{}" }).catch(() => null);
+    if (r && r.ok) { askKey(false); goTo(i); } else askKey(true, true);
+  };
   $("#main").onclick = mainStep;
   $("#hold").onclick = holdToggle;
   $("#prev").onclick = () => goTo(i - 1);
@@ -302,8 +322,12 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
   Promise.all([
     fetch("../questions.json", { cache: "no-store" }).then(r => r.json()),
     fetch("../api/health", { cache: "no-store" }).then(r => r.json()).catch(() => ({}))
-  ]).then(([data, info]) => {
+  ]).then(async ([data, info]) => {
     // Answers and wording are fixed in questions.json (same file the video player uses).
+    if (info.needsKey) {
+      const ok = await fetch("../api/check", { method: "POST", headers: { "Content-Type": "application/json", "X-Host-Key": key }, body: "{}" }).then(r => r.ok).catch(() => false);
+      if (!ok) askKey(true, !!key);
+    }
     rounds = data.questions.map(q => ({
       ...q, round: "q" + q.number, question: "第 " + q.number + " 題｜" + q.titleZh,
       prompt: q.type === "quiz" ? q.gapSentence : q.promptZh,

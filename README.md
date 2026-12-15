@@ -1,6 +1,8 @@
 # 英文時態辯論大賽｜手機作答
 
-老師控制台與學生手機作答頁（不含影片）。部署在 Render，學生用自己的網路就能作答。
+影片播放器、老師控制台與學生手機作答頁。部署在 Render，學生用自己的網路就能作答。
+
+- 影片播放器：`/`（播放 `Tense-Debate-Platform.mp4`，720p 網路版；影片自動帶全班投票、公布答案、片尾公布冠軍）
 
 - 老師控制台：`/host/`
 - 學生作答頁：`/vote/`（控制台的 QR 碼）
@@ -15,7 +17,7 @@
 | 主機 | 設定檔 | 網址 |
 |---|---|---|
 | Render（免費，閒置會休眠） | `render.yaml` | https://tense-vote.onrender.com |
-| Cloudflare Workers（免費，不休眠） | `wrangler.jsonc`、`cloudflare/worker.mjs` | https://tense-vote.<你的子網域>.workers.dev |
+| Cloudflare Workers（免費，不休眠；單檔上限 25 MB，所以只有控制台與作答頁，沒有影片播放器） | `wrangler.jsonc`、`cloudflare/worker.mjs` | https://tense-vote.<你的子網域>.workers.dev |
 
 兩者共用 `tools/vote-core.mjs` 的投票邏輯，網頁（`host/`、`vote/`）完全相同。
 
@@ -26,4 +28,4 @@
 4. 完成後網址是 `https://tense-vote.<子網域>.workers.dev`，老師控制台在 `/host/`。
 之後推到 GitHub 的 `main`，Render 與 Cloudflare 都會自動更新。
 
-選用：在 Cloudflare 或 Render 設定環境變數 `TEACHER_KEY`，控制台就要用 `/host/?key=...` 開啟。
+選用：在 Render（或 Cloudflare）設定環境變數 `TEACHER_KEY`，播放器與控制台就會要求輸入一次老師密碼（瀏覽器會記住）；不設定就不需要密碼。

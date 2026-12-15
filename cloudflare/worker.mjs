@@ -36,7 +36,8 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/") && request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname.startsWith("/api/")) return env.VOTE.get(env.VOTE.idFromName("classroom")).fetch(request);
-    // No video player in the cloud copy: the home page goes to the teacher console.
+    // Cloudflare cannot hold the 90 MB video (25 MB per file), so the player lives on Render only;
+    // here the home page goes to the teacher console.
     if (url.pathname === "/") return Response.redirect(new URL("/host/" + url.search, url), 302);
     return env.ASSETS.fetch(request);
   },

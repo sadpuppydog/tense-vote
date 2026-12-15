@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>英文時態辯論大賽</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="player.css">
+<main>
+  <section id="screen">
+    <video src="Tense-Debate-Platform.mp4" playsinline preload="auto" aria-label="英文時態辯論大賽"></video>
+    <!-- This edition has its music mixed into the video; the 13:17 edition used separate BGM/SFX tracks (legacy-13m17/). -->
+    <div id="vote" hidden>
+      <button aria-label="投給 A"></button><button aria-label="投給 B"></button>
+      <button aria-label="選擇 C"></button><button aria-label="選擇 D"></button>
+    </div>
+    <div id="live" hidden aria-live="polite"></div>
+    <div id="qrBig" hidden role="dialog" aria-label="手機投票 QR 碼">
+      <div class="qrSheet">
+        <strong>掃描加入手機作答</strong><small>Scan, enter a nickname, and play along</small>
+        <div id="qrCode"></div>
+        <p id="qrUrl"></p><p id="qrPhones"></p><p id="qrPlayers"></p>
+        <small>點一下關閉 · Tap or press Q to close</small>
+      </div>
+    </div>
+    <div id="boardBig" hidden aria-live="polite">
+      <canvas id="confetti" hidden></canvas>
+      <h2>🏆 觀眾冠軍揭曉 Audience Champion</h2>
+      <p id="bChamp"></p>
+      <ol id="bList"></ol>
+    </div>
+  </section>
+  <div class="bar">
+    <div class="rail">
+      <time id="elapsed">00:00</time>
+      <input type="range" id="seek" min="0" max="874.267" step="0.01" value="0" aria-label="播放進度">
+      <time>14:34</time>
+    </div>
+    <nav>
+      <button id="play">播放</button>
+      <button id="restart">重播</button>
+      <select id="jump" aria-label="跳轉題目"></select>
+      <select id="shot" aria-label="切換鏡頭" title="跳到指定鏡頭"></select>
+      <select id="speed" aria-label="播放速度">
+        <option value=".75">0.75×</option><option selected value="1">1×</option>
+        <option value="1.25">1.25×</option><option value="1.5">1.5×</option>
+        <option value="2">2×</option><option value="4">4×</option>
+      </select>
+      <button id="qrBtn" hidden aria-pressed="false" title="顯示手機作答 QR 碼（Q）">手機 QR</button>
+      <button id="boardBtn" hidden aria-pressed="false" title="公布或收起排行榜（L）">🏆 排行榜</button>
+      <button id="kahoot">Kahoot 暫停</button>
+      <button id="mix" aria-expanded="false" aria-controls="panel">設定</button>
+      <button id="full">全螢幕</button>
+    </nav>
+  </div>
+  <aside id="panel" hidden>
+    <header><strong>設定</strong><button id="close" aria-label="關閉設定">×</button></header>
+    <div id="channels"></div>
+    <section id="livePanel">
+      <strong>手機作答 Phone play</strong>
+      <p id="liveState"></p>
+      <label><input type="checkbox" id="liveSync" checked> 影片自動帶投票、公布答案與片尾排行榜</label>
+      <label><input type="checkbox" id="liveCorner" checked> 投票時在畫面角落顯示 QR 與全班結果</label>
+      <label>角落位置 <select id="liveSpot"><option value="tr">右上</option><option value="tl">左上</option><option value="br">右下</option><option value="bl">左下</option></select></label>
+      <label for="voteServer">投票伺服器網址（留空用預設雲端）</label>
+      <input type="url" id="voteServer" placeholder="https://tense-vote.onrender.com/">
+      <label id="keyRow" hidden>老師密碼 <input type="password" id="teacherKey" autocomplete="current-password" placeholder="輸入一次，這台電腦會記住"></label>
+      <button id="clearScores" type="button">清空分數（新的一場）</button>
+    </section>
+    <footer><label><input type="checkbox" id="studio"> 製作模式</label><button id="reset">恢復預設</button></footer>
+    <div id="monitor" hidden>
+      <div id="position"></div><div id="active"></div>
+      <label for="event">定位配樂事件</label>
+      <select id="event"></select>
+    </div>
+  </aside>
+  <output role="alert" id="error" hidden></output>
+</main>
+<script src="timeline.js"></script>
+<script src="questions.js"></script>
+<script src="audio-manager.js"></script>
+<script src="player.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script src="livevote.js"></script>
+</html>

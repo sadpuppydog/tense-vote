@@ -43,6 +43,8 @@ h1{font-size:22px;margin:0 0 6px}
 #board h1{font-size:26px;text-align:center;margin:6px 0 2px}
 #champ{text-align:center;font-size:28px;font-weight:800;margin:4px 0 4px;color:#7a5a1a}
 #mine{text-align:center;margin:0 0 14px;color:var(--muted)}
+#mine.won{font-size:20px;font-weight:800;color:#7a5a1a;animation:pop .8s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 #rank{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 #rank li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:18px}
 #rank li b{font-size:20px;text-align:center}
@@ -126,7 +128,9 @@ h1{font-size:22px;margin:0 0 6px}
     const list = st.leaderboard || [];
     const top = list.filter(r => r.rank === 1 && list.length);
     $("#champ").textContent = !list.length ? "還沒有人加入" : top[0].score === 0 ? "還沒有人得分" : (top.length > 1 ? "並列冠軍：" : "冠軍：") + top.map(r => r.name).join("、");
-    $("#mine").textContent = st.me ? `你是第 ${st.me.rank} 名，${st.me.score} 分（答對 ${st.me.correct} 題）` : "";
+    const iWon = st.me && st.me.rank === 1 && st.me.score > 0;
+    $("#mine").textContent = st.me ? (iWon ? "🎉 恭喜你是冠軍！" : "") + `你是第 ${st.me.rank} 名，${st.me.score} 分（答對 ${st.me.correct} 題）` : "";
+    $("#mine").classList.toggle("won", !!iWon);
     $("#rank").replaceChildren(...list.map(r => {
       const li = document.createElement("li");
       if (r.rank === 1 && r.score > 0) li.className = "top";

@@ -25,13 +25,16 @@ export class VoteRoom extends DurableObject {
   }
 }
 
+// The classroom video player may be opened as a file or from another address, so the API allows any origin.
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Host-Key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "86400" };
 function json(status, body) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors } });
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/") && request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname.startsWith("/api/")) return env.VOTE.get(env.VOTE.idFromName("classroom")).fetch(request);
     // No video player in the cloud copy: the home page goes to the teacher console.
     if (url.pathname === "/") return Response.redirect(new URL("/host/" + url.search, url), 302);

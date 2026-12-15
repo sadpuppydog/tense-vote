@@ -49,8 +49,10 @@ function lanAddresses() {
 }
 function lanUrls() { return lanAddresses().map(a => `http://${a.ip}:${port}/vote/`); }
 
+// The classroom video player may be opened as a file or from another address, so the API allows any origin.
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Host-Key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "86400" };
 function send(res, code, body) {
-  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors });
   res.end(JSON.stringify(body));
 }
 function readJson(req) {
@@ -98,7 +100,8 @@ function serveFile(req, res, url) {
 createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://local");
   try {
-    if (url.pathname.startsWith("/api/")) await api(req, res, url);
+    if (url.pathname.startsWith("/api/") && req.method === "OPTIONS") res.writeHead(204, cors).end();
+    else if (url.pathname.startsWith("/api/")) await api(req, res, url);
     else if (url.pathname === "/vote") res.writeHead(301, { Location: "/vote/" }).end();
     // Cloud copies carry no video player: the home page goes straight to the teacher console.
     else if (url.pathname === "/" && !existsSync(resolve(root, "index.html"))) res.writeHead(302, { Location: "/host/" + url.search }).end();

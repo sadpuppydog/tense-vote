@@ -1,9 +1,9 @@
 {
-  "duration": 797.3,
+  "duration": 874.267,
   "fps": 30,
-  "frames": 23919,
-  "kahootPause": 588.367,
-  "recap": 717.5,
+  "frames": 26228,
+  "kahootPause": 615.7,
+  "recap": 747.467,
   "questions": [
     {
       "number": 1,
@@ -14,8 +14,8 @@
       "contextEn": "You take the bus unless heavy rain means your family drives you.",
       "promptEn": "Which answer explains the usual trip and the exception?",
       "feedbackEn": "B: “Usually” describes a habit. “This week” is temporary.",
-      "voteStart": 73.8,
-      "revealAt": 81.8,
+      "voteStart": 75.6,
+      "revealAt": 83.533,
       "scoreBefore": [
         0,
         0
@@ -36,14 +36,14 @@
     {
       "number": 2,
       "topic": "Present continuous",
-      "chapterStart": 103.0,
+      "chapterStart": 104.8,
       "titleZh": "為什麼現在不能講電話？",
       "titleEn": "Can you take a call right now?",
       "contextEn": "You are having dinner with your family. You plan to call back later.",
       "promptEn": "Which reply explains why you cannot talk right now?",
       "feedbackEn": "A: “I am having dinner” describes what is happening now.",
-      "voteStart": 136.7,
-      "revealAt": 144.7,
+      "voteStart": 138.5,
+      "revealAt": 146.433,
       "scoreBefore": [
         0,
         1
@@ -64,14 +64,14 @@
     {
       "number": 3,
       "topic": "Present perfect",
-      "chapterStart": 161.933,
+      "chapterStart": 163.733,
       "titleZh": "作業寫完了，可以出門嗎？",
       "titleEn": "Are you ready to go out?",
       "contextEn": "Your homework is done and your bag is packed.",
       "promptEn": "Which reply says BOTH tasks are complete?",
       "feedbackEn": "B: “Have” applies to both “finished” and “packed.”",
-      "voteStart": 194.467,
-      "revealAt": 202.467,
+      "voteStart": 201.433,
+      "revealAt": 209.366,
       "scoreBefore": [
         1,
         1
@@ -92,14 +92,14 @@
     {
       "number": 4,
       "topic": "Present perfect continuous",
-      "chapterStart": 221.2,
+      "chapterStart": 228.167,
       "titleZh": "兩句都有「一小時」",
       "titleEn": "Which hour do you mean?",
       "contextEn": "You started cleaning an hour ago. Your desk is still messy.",
       "promptEn": "Which answer says you have already spent an hour cleaning?",
       "feedbackEn": "A: “For an hour” looks back. “Another hour” looks ahead.",
-      "voteStart": 262.4,
-      "revealAt": 270.4,
+      "voteStart": 272.1,
+      "revealAt": 280.033,
       "scoreBefore": [
         1,
         2
@@ -120,14 +120,14 @@
     {
       "number": 5,
       "topic": "Past simple",
-      "chapterStart": 292.733,
+      "chapterStart": 302.433,
       "titleZh": "冰箱裡的牛奶是哪時候買的？",
       "titleEn": "When did you buy the milk?",
       "contextEn": "You bought milk on your way home from class yesterday.",
       "promptEn": "Which answer tells your family WHEN you bought the milk?",
       "feedbackEn": "A: “Yesterday” places the purchase in the past.",
-      "voteStart": 326.8,
-      "revealAt": 334.8,
+      "voteStart": 340.433,
+      "revealAt": 348.366,
       "scoreBefore": [
         2,
         2
@@ -148,14 +148,14 @@
     {
       "number": 6,
       "topic": "Past continuous",
-      "chapterStart": 350.233,
+      "chapterStart": 363.867,
       "titleZh": "朋友打來時，你正在做什麼？",
       "titleEn": "What were you doing when your friend called?",
       "contextEn": "You were in the shower and missed a call last night.",
       "promptEn": "Which answer describes the moment the phone rang?",
       "feedbackEn": "B: The shower was in progress when the call came.",
-      "voteStart": 385.933,
-      "revealAt": 393.933,
+      "voteStart": 402.3,
+      "revealAt": 410.233,
       "scoreBefore": [
         3,
         2
@@ -176,14 +176,14 @@
     {
       "number": 7,
       "topic": "Past perfect",
-      "chapterStart": 413.333,
+      "chapterStart": 429.7,
       "titleZh": "你到電影院時，電影開始了嗎？",
       "titleEn": "Had the film started when you arrived?",
       "contextEn": "The film started at 7:00. You arrived at 7:10.",
       "promptEn": "Both fit. Which verb form shows the film started first?",
       "feedbackEn": "A: “Had already started” puts the start before your arrival.",
-      "voteStart": 454.267,
-      "revealAt": 462.267,
+      "voteStart": 474.4,
+      "revealAt": 482.333,
       "scoreBefore": [
         3,
         3
@@ -204,14 +204,14 @@
     {
       "number": 8,
       "topic": "Past perfect continuous",
-      "chapterStart": 480.133,
+      "chapterStart": 500.267,
       "titleZh": "公車來之前，你已經等了多久？",
       "titleEn": "How long had you waited for the bus?",
       "contextEn": "You got to the stop at 8:00. The bus arrived at 8:20.",
       "promptEn": "Which sentence gives the length of the wait?",
       "feedbackEn": "A: “For twenty minutes” is a duration. “At 8:20” is a time.",
-      "voteStart": 524.3,
-      "revealAt": 532.3,
+      "voteStart": 548.633,
+      "revealAt": 556.566,
       "scoreBefore": [
         4,
         3
@@ -232,14 +232,14 @@
     {
       "number": 9,
       "topic": "Future simple",
-      "chapterStart": 591.367,
+      "chapterStart": 615.7,
       "titleZh": "明天幫朋友帶傘",
       "titleEn": "Your friend has no umbrella for tomorrow.",
       "contextEn": "You promise to bring an extra umbrella tomorrow morning.",
       "promptEn": "Choose the form that makes a promise.",
       "feedbackEn": "“Will bring” expresses a promise, not just a possibility.",
-      "voteStart": 596.867,
-      "revealAt": 608.867,
+      "voteStart": 621.2,
+      "revealAt": 633.133,
       "scoreBefore": [
         5,
         3
@@ -262,14 +262,14 @@
     {
       "number": 10,
       "topic": "Future continuous",
-      "chapterStart": 625.267,
+      "chapterStart": 649.6,
       "titleZh": "明晚八點能不能接電話？",
       "titleEn": "Can you answer a call at 8 p.m. tomorrow?",
       "contextEn": "Your café shift runs from 7 to 9 p.m. A friend wants to call at 8.",
       "promptEn": "What will you be doing at 8 p.m. during your 7–9 shift?",
       "feedbackEn": "At 8 p.m. your shift will still be in progress.",
-      "voteStart": 630.767,
-      "revealAt": 642.767,
+      "voteStart": 655.1,
+      "revealAt": 667.033,
       "scoreBefore": [
         5,
         3
@@ -292,14 +292,14 @@
     {
       "number": 11,
       "topic": "Future perfect",
-      "chapterStart": 655.4,
+      "chapterStart": 679.733,
       "titleZh": "讀書會提早到中午",
       "titleEn": "The study group will meet at noon on Friday.",
       "contextEn": "You plan to finish the book and write your notes before noon.",
       "promptEn": "Choose the form showing both tasks will be done by noon.",
       "feedbackEn": "“Will have” applies to both “finished” and “written.”",
-      "voteStart": 660.9,
-      "revealAt": 672.9,
+      "voteStart": 685.233,
+      "revealAt": 697.166,
       "scoreBefore": [
         5,
         3
@@ -322,14 +322,14 @@
     {
       "number": 12,
       "topic": "Future perfect continuous",
-      "chapterStart": 686.5,
+      "chapterStart": 713.5,
       "titleZh": "走路上學快滿一年",
       "titleEn": "You walk to school every day.",
       "contextEn": "Next Monday marks a full year of walking to school.",
       "promptEn": "Which form shows a full year of walking by next Monday?",
       "feedbackEn": "The activity continues up to a future point in time.",
-      "voteStart": 692,
-      "revealAt": 704,
+      "voteStart": 719.0,
+      "revealAt": 730.933,
       "scoreBefore": [
         5,
         3
@@ -349,5 +349,11 @@
         3
       ]
     }
-  ]
+  ],
+  "video": "Tense-Debate-Platform.mp4",
+  "timingSource": "從 Tense-Debate-Platform.mp4 的章節標記與畫面上的倒數計時自動偵測（逐格，誤差約 1/30 秒）",
+  "debaters": {
+    "A": "Claire",
+    "B": "Leon"
+  }
 }

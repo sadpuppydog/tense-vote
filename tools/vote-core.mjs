@@ -18,6 +18,7 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
       reveal: null, // { answer, feedback } once the teacher reveals it; never sent before that
       players: new Map(), // voter -> nickname
       awards: new Map(), // round -> Map(voter -> points), filled when the answer is revealed
+      ballotRound: "", // the question the current votes were cast for (empty: no fresh vote since the question changed)
       board: false, // the teacher is showing the leaderboard
     };
   }
@@ -111,14 +112,19 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
         if (Object.keys(next).length < 2) return { status: 400, body: { error: "need_two_options" } };
         state.options = next;
       }
-      if (body.round !== undefined && body.round !== state.round) { state.round = clip(body.round, 40); state.reveal = null; }
+      // A new question: the old votes belong to the old question. Scores already earned stay.
+      if (body.round !== undefined && body.round !== state.round) { state.round = clip(body.round, 40); state.reveal = null; state.votes.clear(); state.ballotRound = ""; }
       if (body.question !== undefined) state.question = clip(body.question, 300);
       if (body.prompt !== undefined) state.prompt = clip(body.prompt, 300);
-      if (body.reset) { state.votes.clear(); state.reveal = null; state.awards.delete(state.round); }
+      // reset: an empty ballot box for this question. Its earlier score is replaced only when it is revealed again.
+      if (body.reset) { state.votes.clear(); state.reveal = null; state.ballotRound = ""; }
+      if (action === "open" && (body.reset || !state.ballotRound)) state.ballotRound = state.round;
       if (action !== "closed") state.reveal = null;
       else if (body.reveal && Object.hasOwn(state.options, body.reveal.answer)) {
         state.reveal = { answer: body.reveal.answer, feedback: clip(body.reveal.feedback, 400) };
-        scoreRound(state.reveal.answer);
+        // Only score votes cast for this question. Revealing again without a new vote (for example the
+        // video seeking back to an explanation) keeps the score that question already gave.
+        if (state.ballotRound === state.round) scoreRound(state.reveal.answer);
       }
       // unlimited: the vote stays open until the teacher ends it.
       const remaining = body.unlimited ? Infinity : Math.max(0, Math.min(120, Number(body.remaining) || 0)) * 1000;

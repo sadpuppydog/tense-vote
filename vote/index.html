@@ -34,13 +34,43 @@ h1{font-size:22px;margin:0 0 6px}
 .waiting{text-align:center;padding:40px 8px;color:var(--muted)}
 .waiting b{display:block;font-size:22px;color:var(--ink);margin-bottom:6px}
 .hide{display:none!important}
+#me{margin:-4px 0 12px;font-size:15px;color:var(--muted)}#me b{color:var(--ink)}
+#join{padding:28px 4px}#join h1{font-size:24px}#join p{color:var(--muted)}
+#join form{display:flex;gap:10px;margin-top:14px}
+#join input{flex:1;min-width:0;font:inherit;font-size:20px;padding:12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+#join button,.btn{font:inherit;font-weight:700;padding:12px 18px;border-radius:10px;border:0;background:var(--dark);color:#f9f5ec;cursor:pointer}
+#joinMsg{color:#8a3d2f;min-height:1.4em}
+#board h1{font-size:26px;text-align:center;margin:6px 0 2px}
+#champ{text-align:center;font-size:28px;font-weight:800;margin:4px 0 4px;color:#7a5a1a}
+#mine{text-align:center;margin:0 0 14px;color:var(--muted)}
+#rank{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+#rank li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:18px}
+#rank li b{font-size:20px;text-align:center}
+#rank li.top{border:2px solid #b8913f;background:#fbf1dc;color:#3b2c0b}
+#rank li.self{outline:3px solid var(--ok)}
+#rank li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rank li strong{font-variant-numeric:tabular-nums}
 @media (prefers-color-scheme:dark){:root{--ink:#f1ece2;--muted:#b9b2a5;--paper:#1c1f20;--card:#262a2b;--line:#4a4842}#note{background:#2d2b27}.choice.picked{background:#1f3a31}}
 </style>
 </head>
 <body>
 <header><b>ENGLISH TENSE DEBATE CHAMPIONSHIP</b><span>手機作答</span></header>
 <main>
+<section id="join" class="hide">
+<h1>輸入你的暱稱</h1>
+<p>排行榜會用這個名字，例如名字或座號。</p>
+<form id="joinForm"><input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="暱稱" aria-label="暱稱"><button type="submit">加入</button></form>
+<p id="joinMsg"></p>
+</section>
+<section id="board" class="hide">
+<h1>🏆 排行榜</h1>
+<p id="champ"></p>
+<p id="mine"></p>
+<ol id="rank"></ol>
+</section>
+<div id="game">
 <div id="status"><span id="phaseText">連線中…</span><span id="clock"></span></div>
+<p id="me"></p>
 <section id="waiting" class="waiting"><b>請看大螢幕</b>老師出題時，這裡會出現題目和選項。</section>
 <section id="ballot" class="hide">
 <h1 id="question"></h1>
@@ -49,6 +79,7 @@ h1{font-size:22px;margin:0 0 6px}
 <div class="choices" id="choices"></div>
 <div id="note"></div>
 </section>
+</div>
 </main>
 <script>
 (() => {
@@ -59,7 +90,29 @@ h1{font-size:22px;margin:0 0 6px}
     voter = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
     try { localStorage.setItem("tenseVoter", voter); } catch {}
   }
-  let st = null, myChoice = "", myRound = "", sending = false, offline = 0, syncedAt = 0;
+  let st = null, myChoice = "", myRound = "", sending = false, offline = 0, syncedAt = 0, myName = "", joining = false;
+  try { myName = localStorage.getItem("tenseName") || ""; } catch {}
+
+  // Nickname: asked once, kept on this phone, and re-sent if the server restarted and forgot it.
+  async function join(name) {
+    joining = true;
+    try {
+      const r = await fetch("/api/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter, name }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      myName = d.name;
+      try { localStorage.setItem("tenseName", myName); } catch {}
+      $("#joinMsg").textContent = "";
+      apply(d);
+    } catch { $("#joinMsg").textContent = "沒有加入成功，請再按一次。"; }
+    joining = false; render();
+  }
+  $("#joinForm").onsubmit = e => {
+    e.preventDefault();
+    const name = $("#nameInput").value.trim();
+    if (!name) { $("#joinMsg").textContent = "請輸入暱稱。"; return; }
+    join(name);
+  };
   try { const saved = JSON.parse(sessionStorage.getItem("tenseChoice") || "{}"); myRound = saved.round || ""; myChoice = saved.choice || ""; } catch {}
 
   function remember() { try { sessionStorage.setItem("tenseChoice", JSON.stringify({ round: myRound, choice: myChoice })); } catch {} }
@@ -69,8 +122,34 @@ h1{font-size:22px;margin:0 0 6px}
     if (s.total === 0 && s.phase !== "idle" && st && st.total > 0) { myChoice = ""; remember(); } // the host reset this round
     st = s; syncedAt = performance.now(); render();
   }
+  function renderBoard() {
+    const list = st.leaderboard || [];
+    const top = list.filter(r => r.rank === 1 && list.length);
+    $("#champ").textContent = !list.length ? "還沒有人加入" : top[0].score === 0 ? "還沒有人得分" : (top.length > 1 ? "並列冠軍：" : "冠軍：") + top.map(r => r.name).join("、");
+    $("#mine").textContent = st.me ? `你是第 ${st.me.rank} 名，${st.me.score} 分（答對 ${st.me.correct} 題）` : "";
+    $("#rank").replaceChildren(...list.map(r => {
+      const li = document.createElement("li");
+      if (r.rank === 1 && r.score > 0) li.className = "top";
+      if (st.me && r.name === st.me.name) li.classList.add("self");
+      const b = document.createElement("b"); b.textContent = r.rank === 1 && r.score > 0 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : r.rank;
+      const n = document.createElement("span"); n.textContent = r.name;
+      const s = document.createElement("strong"); s.textContent = r.score + " 分";
+      li.append(b, n, s); return li;
+    }));
+  }
   function render() {
     if (!st) return;
+    const needName = !myName;
+    $("#join").classList.toggle("hide", !needName);
+    $("#board").classList.toggle("hide", needName || !st.board);
+    $("#game").classList.toggle("hide", needName || !!st.board);
+    if (needName) return;
+    if (st.board) { renderBoard(); return; }
+    $("#me").innerHTML = "";
+    if (st.me) {
+      const b = document.createElement("b"); b.textContent = st.me.name;
+      $("#me").append(b, ` · ${st.me.score} 分 · 第 ${st.me.rank} 名`);
+    }
     const live = st.phase === "open" || st.phase === "held";
     const showBallot = !!st.round; // the teacher has put a question up, even before it opens
     $("#waiting").classList.toggle("hide", !!showBallot);
@@ -96,7 +175,8 @@ h1{font-size:22px;margin:0 0 6px}
       if (st.reveal) {
         const a = st.reveal.answer;
         const verdict = !myChoice ? `這題你沒有作答。正解是 ${a}。` : myChoice === a ? `答對了！正解是 ${a}。` : `你選 ${myChoice}，正解是 ${a}。`;
-        note.textContent = verdict + (st.reveal.feedback ? "\n" + st.reveal.feedback : "") + `\n全班：${split}`;
+        const gained = st.me && typeof st.me.gained === "number" ? (st.me.gained ? "  +1 分" : "") : "";
+        note.textContent = verdict + gained + (st.reveal.feedback ? "\n" + st.reveal.feedback : "") + `\n全班：${split}`;
         note.className = !myChoice ? "" : myChoice === a ? "right" : "wrong";
       } else {
         note.className = "";
@@ -120,7 +200,10 @@ h1{font-size:22px;margin:0 0 6px}
     try {
       const r = await fetch("/api/state?voter=" + encodeURIComponent(voter), { cache: "no-store" });
       if (!r.ok) throw 0;
-      offline = 0; apply(await r.json());
+      offline = 0;
+      const s = await r.json();
+      apply(s);
+      if (myName && !s.me && !joining) join(myName); // the server restarted and lost our nickname
     } catch { offline++; render(); }
     setTimeout(poll, st && (st.phase === "open" || st.phase === "held") ? 700 : 1200);
   }
@@ -152,6 +235,7 @@ h1{font-size:22px;margin:0 0 6px}
       if (r.ok) { myChoice = choice; remember(); }
       else $("#note").textContent = data.error === "closed" ? "投票已經結束。" : "這題已經換了，請重新選擇。";
       if (data.phase) apply(data);
+      if (r.ok && myName && !data.me && !joining) join(myName);
     } catch { $("#note").textContent = "沒有送出，請再按一次。"; }
     sending = false; render();
   }

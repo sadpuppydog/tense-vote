@@ -47,6 +47,19 @@ h1{font-size:28px;margin:2px 0 4px;line-height:1.25}
 .tools button{padding:9px 14px;font-size:15px}
 #qrBig{position:fixed;inset:0;background:#100f11e6;display:grid;place-items:center;z-index:5;cursor:pointer}
 #qrBig[hidden]{display:none}
+#boardBig{position:fixed;inset:0;z-index:6;background:#171516;color:#fbf6ec;display:flex;flex-direction:column;align-items:center;padding:4vh 4vw;overflow:auto}
+#boardBig[hidden]{display:none}
+#boardBig h2{font-size:clamp(28px,4.5vw,60px);margin:0;color:#e4ce9f;letter-spacing:.04em}
+#bChamp{font-size:clamp(30px,6vw,84px);font-weight:800;margin:1vh 0 3vh;text-align:center;line-height:1.15}
+#bChamp small{display:block;font-size:.38em;font-weight:600;color:#c9bfae;letter-spacing:.1em}
+#bList{list-style:none;margin:0;padding:0;width:min(900px,100%);display:grid;gap:1.2vh}
+#bList li{display:grid;grid-template-columns:3.2em 1fr auto;align-items:center;gap:16px;padding:1.2vh 20px;border-radius:12px;background:#262324;font-size:clamp(18px,2.6vw,34px)}
+#bList li.top{background:#4a3a18;border:2px solid #d6b25e}
+#bList li b{text-align:center}#bList li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bList li strong{font-variant-numeric:tabular-nums;color:#e4ce9f}
+#boardBig .bar2{display:flex;gap:10px;margin-top:3vh}
+#boardBig .bar2 button{background:#2d2929;color:#fbf6ec;border-color:#76624a}
+.reveal{animation:pop .6s ease both}@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .sheet{background:#fbf6ec;border-radius:16px;padding:22px 28px;text-align:center;border:3px solid var(--gold);max-width:94vw}
 .sheet strong{font-size:28px;display:block}
 #qrCode{width:min(70vh,80vw);margin:10px auto}#qrCode svg{width:100%;height:auto;display:block}
@@ -82,6 +95,8 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
 <p id="msg"></p>
 <div class="tools">
 <button id="qrBtn">顯示 QR 碼</button>
+<button id="boardBtn">🏆 公布排行榜</button>
+<button id="resetScores">清空分數（新的一場）</button>
 <button id="redo">這題重新作答</button>
 <select id="pick" aria-label="跳到指定題目"></select>
 </div>
@@ -89,6 +104,12 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
 <p class="keys">鍵盤：Space 下一步 · ← → 換題 · Q 顯示 QR</p>
 </section>
 </main>
+<div id="boardBig" hidden aria-live="polite">
+<h2>🏆 排行榜 Leaderboard</h2>
+<p id="bChamp"></p>
+<ol id="bList"></ol>
+<div class="bar2"><button id="boardHide">收起排行榜（學生手機也會收起）</button></div>
+</div>
 <div id="qrBig" hidden><div class="sheet"><strong>掃描加入手機作答</strong><small>Scan to join</small><div id="qrCode"></div><p id="qrUrl"></p><p id="qrPhones"></p><small>點一下關閉</small></div></div>
 <script src="../js/vendor/qrcode.js"></script>
 <script>
@@ -169,7 +190,8 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
     $("#feedback").hidden = !(revealed && q.feedback);
     $("#feedback").textContent = q.feedback || "";
     $("#phase").textContent = { idle: "手機已顯示題目", open: "作答中", held: "暫停中", closed: revealed ? "已公布答案" : "作答結束" }[ph];
-    $("#total").textContent = `已作答 ${total} 人` + (st && typeof st.phones === "number" ? ` · ${st.phones} 支手機在線` : "");
+    $("#total").textContent = `已作答 ${total} 人` + (st && typeof st.phones === "number" ? ` · ${st.phones} 支手機在線` : "") + (st && typeof st.players === "number" ? ` · ${st.players} 人已輸入暱稱` : "");
+    drawBoard();
     const label = ph === "idle" ? "開始作答" : ph === "open" || ph === "held" ? "結束作答" : !revealed ? "公布答案" : i < rounds.length - 1 ? "下一題 ▶" : "全部完成";
     $("#main").textContent = label;
     $("#main").disabled = ph === "closed" && revealed && i === rounds.length - 1;
@@ -197,6 +219,46 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
     setTimeout(poll, 600);
   }
   function showQr(open) { $("#qrBig").hidden = !open; }
+
+  // Leaderboard: one point per right answer, shown here (for the projector) and on every phone.
+  let boardKey = "";
+  function drawBoard() {
+    const show = !!(st && st.board);
+    $("#boardBig").hidden = !show;
+    $("#boardBtn").textContent = show ? "收起排行榜" : "🏆 公布排行榜";
+    if (!show) { boardKey = ""; return; }
+    const list = st.leaderboard || [];
+    const key = JSON.stringify(list);
+    if (key === boardKey) return;
+    const first = !boardKey; boardKey = key;
+    const top = list.filter(r => r.rank === 1);
+    const champ = $("#bChamp"); champ.replaceChildren();
+    const label = document.createElement("small");
+    if (!list.length) champ.textContent = "還沒有人輸入暱稱";
+    else if (top[0].score === 0) champ.textContent = "還沒有人得分";
+    else {
+      label.textContent = top.length > 1 ? "並列冠軍 CHAMPIONS" : "冠軍 CHAMPION";
+      champ.append(label, top.map(r => r.name).join("、") + `（${top[0].score} 分）`);
+    }
+    champ.classList.toggle("reveal", first);
+    $("#bList").replaceChildren(...list.map(r => {
+      const li = document.createElement("li");
+      if (r.rank === 1 && r.score > 0) li.className = "top";
+      const b = document.createElement("b"); b.textContent = r.rank === 1 && r.score > 0 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : r.rank;
+      const n = document.createElement("span"); n.textContent = r.name;
+      const s = document.createElement("strong"); s.textContent = `${r.score} 分`;
+      li.append(b, n, s); return li;
+    }));
+  }
+  async function board(body) {
+    const headers = { "Content-Type": "application/json" }; if (key) headers["X-Host-Key"] = key;
+    try {
+      const r = await fetch("../api/board", { method: "POST", headers, body: JSON.stringify(body) });
+      const d = await r.json();
+      if (!r.ok) { $("#msg").textContent = "錯誤：" + d.error; return; }
+      apply(d);
+    } catch { $("#msg").textContent = "連不到投票伺服器。"; }
+  }
   function setUrl(url) {
     $("#urlEdit").value = url; $("#qrUrl").textContent = url;
     try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("#qrCode").innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch {}
@@ -212,6 +274,15 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
   $("#secs").onchange = () => { try { localStorage.setItem("hostSecs", $("#secs").value); } catch {} $("#secs").blur(); };
   try { const v = localStorage.getItem("hostSecs"); if (v) $("#secs").value = v; } catch {}
   $("#qrBtn").onclick = () => showQr(true);
+  $("#boardBtn").onclick = () => board({ show: !(st && st.board) });
+  $("#boardHide").onclick = () => board({ show: false });
+  // Two-step confirm inside the page (no browser dialog): press once to arm, again within 4 s to clear.
+  let resetArmed = 0;
+  $("#resetScores").onclick = () => {
+    if (Date.now() - resetArmed < 4000) { resetArmed = 0; $("#resetScores").textContent = "清空分數（新的一場）"; board({ resetScores: true, show: false }); return; }
+    resetArmed = Date.now(); $("#resetScores").textContent = "再按一次確認清空";
+    setTimeout(() => { if (resetArmed && Date.now() - resetArmed >= 4000) { resetArmed = 0; $("#resetScores").textContent = "清空分數（新的一場）"; } }, 4100);
+  };
   $("#qrBig").onclick = () => showQr(false);
   $("#urlEdit").onchange = () => {
     const url = $("#urlEdit").value.trim();
@@ -224,7 +295,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--muted)}
     if (e.key === "ArrowRight") goTo(i + 1);
     if (e.key === "ArrowLeft") goTo(i - 1);
     if (/^q$/i.test(e.key)) showQr($("#qrBig").hidden);
-    if (e.key === "Escape") showQr(false);
+    if (e.key === "Escape") { showQr(false); if (st && st.board) board({ show: false }); }
   });
   setInterval(tick, 200);
 

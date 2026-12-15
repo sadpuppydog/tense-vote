@@ -14,8 +14,11 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
     return {
       round: "", question: "", prompt: "", options: { A: "", B: "" },
       phase: "idle", // idle | open | held | closed
-      closesAt: 0, remainingMs: 0, votes: new Map(), rev: 0,
+      closesAt: 0, remainingMs: 0, votes: new Map(), rev: 0, // votes: voter -> { choice, at }
       reveal: null, // { answer, feedback } once the teacher reveals it; never sent before that
+      players: new Map(), // voter -> nickname
+      awards: new Map(), // round -> Map(voter -> points), filled when the answer is revealed
+      board: false, // the teacher is showing the leaderboard
     };
   }
   function phonesOnline(t) {
@@ -30,10 +33,28 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
   function counts() {
     const c = {};
     for (const k of Object.keys(state.options)) c[k] = 0;
-    for (const v of state.votes.values()) if (v in c) c[v]++;
+    for (const v of state.votes.values()) if (v.choice in c) c[v.choice]++;
     return c;
   }
-  function snapshot(forHost) {
+  // Scoring: one point per right answer. Equal scores share a place.
+  function scoreRound(answer) {
+    const pts = new Map();
+    for (const [voter, v] of state.votes) pts.set(voter, v.choice === answer ? 1 : 0);
+    state.awards.set(state.round, pts); // replaces any earlier scoring of this question
+  }
+  function standings() {
+    const rows = new Map();
+    for (const [voter, name] of state.players) rows.set(voter, { voter, name, score: 0, correct: 0 });
+    for (const pts of state.awards.values()) for (const [voter, p] of pts) {
+      const row = rows.get(voter); if (!row) continue; // answered without a nickname: not ranked
+      row.score += p; if (p > 0) row.correct++;
+    }
+    const list = [...rows.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    let rank = 0, last = null;
+    list.forEach((r, i) => { if (r.score !== last) { rank = i + 1; last = r.score; } r.rank = rank; });
+    return list;
+  }
+  function snapshot(forHost, voter = "") {
     const t = now(), phase = effectivePhase(t);
     const remainingMs = phase === "open" ? state.closesAt - t : phase === "held" ? state.remainingMs : 0;
     const c = counts();
@@ -47,6 +68,16 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
     if (forHost || phase === "closed") out.counts = c;
     if (phase === "closed" && state.reveal) out.reveal = state.reveal;
     if (forHost) out.phones = phonesOnline(t);
+    out.board = state.board;
+    const list = (forHost || state.board || voter) ? standings() : [];
+    if (forHost || state.board) out.leaderboard = list.map(({ name, score, correct, rank }) => ({ name, score, correct, rank }));
+    if (forHost) out.players = state.players.size;
+    if (voter) {
+      const me = list.find(r => r.voter === voter);
+      const mine = state.awards.get(state.round);
+      out.me = me ? { name: me.name, score: me.score, correct: me.correct, rank: me.rank, of: list.length } : null;
+      if (out.me && mine && mine.has(voter) && state.reveal) out.me.gained = mine.get(voter);
+    }
     return out;
   }
 
@@ -57,7 +88,7 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
     if (path === "/api/state" && method === "GET") {
       const voter = clip(params.get("voter"), 64);
       if (voter && seen.size < 500) seen.set(voter, now());
-      return { status: 200, body: snapshot(params.get("view") === "host") };
+      return { status: 200, body: snapshot(params.get("view") === "host", voter) };
     }
 
     if (path === "/api/vote" && method === "POST") {
@@ -65,9 +96,9 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
       if (!voter || !Object.hasOwn(state.options, choice)) return { status: 400, body: { error: "bad_vote" } };
       if (body.round !== state.round) return { status: 409, body: { error: "wrong_round", ...snapshot(false) } };
       if (effectivePhase(now()) !== "open") return { status: 409, body: { error: "closed", ...snapshot(false) } };
-      state.votes.set(voter, choice); // one vote per phone; changing your mind while open is allowed
+      state.votes.set(voter, { choice }); // one vote per phone; changing your mind while open is allowed
       state.rev++;
-      return { status: 200, body: { ok: true, choice, ...snapshot(false) }, changed: true };
+      return { status: 200, body: { ok: true, choice, ...snapshot(false, voter) }, changed: true };
     }
 
     if (path === "/api/control" && method === "POST") {
@@ -83,9 +114,12 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
       if (body.round !== undefined && body.round !== state.round) { state.round = clip(body.round, 40); state.reveal = null; }
       if (body.question !== undefined) state.question = clip(body.question, 300);
       if (body.prompt !== undefined) state.prompt = clip(body.prompt, 300);
-      if (body.reset) { state.votes.clear(); state.reveal = null; }
+      if (body.reset) { state.votes.clear(); state.reveal = null; state.awards.delete(state.round); }
       if (action !== "closed") state.reveal = null;
-      else if (body.reveal && Object.hasOwn(state.options, body.reveal.answer)) state.reveal = { answer: body.reveal.answer, feedback: clip(body.reveal.feedback, 400) };
+      else if (body.reveal && Object.hasOwn(state.options, body.reveal.answer)) {
+        state.reveal = { answer: body.reveal.answer, feedback: clip(body.reveal.feedback, 400) };
+        scoreRound(state.reveal.answer);
+      }
       // unlimited: the vote stays open until the teacher ends it.
       const remaining = body.unlimited ? Infinity : Math.max(0, Math.min(120, Number(body.remaining) || 0)) * 1000;
       if (action === "open") { state.closesAt = now() + remaining; state.remainingMs = remaining; }
@@ -94,16 +128,39 @@ export function createVoteRoom({ hostKey = "", now = () => Date.now() } = {}) {
       state.rev++;
       return { status: 200, body: snapshot(true), changed: true };
     }
+    if (path === "/api/join" && method === "POST") {
+      const voter = clip(body.voter, 64);
+      let name = clip(String(body.name ?? "").replace(/\s+/g, " ").trim(), 16);
+      if (!voter || !name) return { status: 400, body: { error: "bad_name" } };
+      // Two phones with the same nickname get a number so the leaderboard can tell them apart.
+      const taken = new Set([...state.players].filter(([id]) => id !== voter).map(([, n]) => n));
+      for (let n = 2, base = name; taken.has(name); n++) name = base + " " + n;
+      if (state.players.size >= 200 && !state.players.has(voter)) return { status: 429, body: { error: "full" } };
+      state.players.set(voter, name);
+      state.rev++;
+      return { status: 200, body: { ok: true, name, ...snapshot(false, voter) }, changed: true };
+    }
+
+    if (path === "/api/board" && method === "POST") {
+      if (hostKey && headers["x-host-key"] !== hostKey) return { status: 403, body: { error: "host_key" } };
+      if (body.resetScores) { state.awards.clear(); if (body.forgetPlayers) state.players.clear(); }
+      if (typeof body.show === "boolean") state.board = body.show;
+      state.rev++;
+      return { status: 200, body: snapshot(true), changed: true };
+    }
     return { status: 404, body: { error: "not_found" } };
   }
 
   // For hosts that may restart the room (Cloudflare can evict an idle Durable Object).
   function exportState() {
-    return { ...state, votes: [...state.votes], closesAt: Number.isFinite(state.closesAt) ? state.closesAt : null, remainingMs: Number.isFinite(state.remainingMs) ? state.remainingMs : null };
+    return { ...state, votes: [...state.votes], players: [...state.players],
+      awards: [...state.awards].map(([round, pts]) => [round, [...pts]]),
+      closesAt: Number.isFinite(state.closesAt) ? state.closesAt : null, remainingMs: Number.isFinite(state.remainingMs) ? state.remainingMs : null };
   }
   function importState(saved) {
     if (!saved) return;
-    state = { ...freshState(), ...saved, votes: new Map(saved.votes || []),
+    state = { ...freshState(), ...saved, votes: new Map(saved.votes || []), players: new Map(saved.players || []),
+      awards: new Map((saved.awards || []).map(([round, pts]) => [round, new Map(pts)])),
       closesAt: saved.closesAt ?? Infinity, remainingMs: saved.remainingMs ?? Infinity };
   }
 

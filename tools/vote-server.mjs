@@ -1,6 +1,6 @@
 // Classroom phone-vote server. No npm packages required (Node 18+).
 // Serves this folder (video player at "/", phone page at "/vote/", host console at "/host/") and a tiny vote API.
-// Run on a NAS or the classroom PC:  npm run vote   (PORT, HOST, HOST_KEY, PUBLIC_URL are optional)
+// Run on a NAS or the classroom PC:  npm run vote   (PORT, HOST, TEACHER_KEY, PUBLIC_URL are optional)
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const port = Number(process.env.PORT || 4180);
 const host = process.env.HOST || "0.0.0.0";
-const hostKey = process.env.HOST_KEY || ""; // optional: big screen must open with ?key=...
+// Optional. When set, the teacher console must be opened with ?key=... . Left unset on purpose for this class:
+// the console is simply /host/. (The old HOST_KEY variable is ignored, so a leftover value on Render does nothing.)
+const hostKey = process.env.TEACHER_KEY || "";
 const publicUrl = process.env.PUBLIC_URL || ""; // optional: e.g. https://nas.example.com/vote/
 const blocked = new Set([".git", "node_modules", "tools", "tests"]);
 const mime = {
@@ -180,6 +182,5 @@ createServer(async (req, res) => {
   if (publicUrl) console.log(`Phone vote:  ${publicUrl}`);
   lanAddresses().forEach((a, n) => console.log(`${n ? "Other:      " : "Phone vote:  "}http://${a.ip}:${port}/vote/   (${a.name})`));
   console.log(`Teacher:     http://127.0.0.1:${port}/host/`);
-  if (hostKey) console.log("Teacher key is set: open /host/?key=<HOST_KEY>");
-  else if (process.env.RENDER) console.log("WARNING: no HOST_KEY set, anyone with the link can control the vote.");
+  if (hostKey) console.log("Teacher key is set: open /host/?key=<TEACHER_KEY>");
 });

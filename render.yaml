@@ -6,6 +6,3 @@ services:
     buildCommand: echo "no build needed"
     startCommand: node tools/vote-server.mjs
     healthCheckPath: /api/health
-    envVars:
-      - key: HOST_KEY
-        generateValue: true
